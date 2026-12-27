@@ -1,0 +1,38 @@
+# dependencies
+node_modules/
+.pnpm-store/
+.pnpm-debug.log*
+
+# env & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# local data, uploads, backups, logs, model cache
+storage/*
+!storage/.gitkeep
+backups/
+logs/
+*.log
+*.sqlite
+*.sqlite-*
+*.db
+*.dump
+
+# test/build output
+dist/
+coverage/
+playwright-report/
+test-results/
+.vite/
+*.tsbuildinfo
+
+# OS/editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

@@ -1,0 +1,17 @@
+packages:
+  - apps/*
+  - packages/*
+
+# pnpm 11 build-script approvals. esbuild's Go binary hangs under this
+# Android proot environment; we do not invoke it (Node 24 strips TS, Vite 8
+# uses Rolldown/Oxc). Standard Linux/Docker users can enable it if desired.
+allowBuilds:
+  esbuild: false
+  onnxruntime-node: true
+  protobufjs: true
+  sharp: true
+  tesseract.js: true
+  '@node-rs/argon2': true
+
+minimumReleaseAgeExclude:
+  - tar@8.2.2

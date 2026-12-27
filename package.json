@@ -1,0 +1,43 @@
+{
+  "name": "knowflow-ai",
+  "version": "0.1.0",
+  "private": true,
+  "description": "KnowFlow AI (Personal Knowledge Hub) — free, open-source, self-hosted personal knowledge management with files, search, RAG and review.",
+  "license": "AGPL-3.0-only",
+  "packageManager": "pnpm@11.28.5",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n api,web -c cyan,magenta \"pnpm --filter @knowflow/api dev\" \"pnpm --filter @knowflow/web dev\"",
+    "dev:api": "pnpm --filter @knowflow/api dev",
+    "dev:web": "pnpm --filter @knowflow/web dev",
+    "build": "pnpm --filter @knowflow/web build",
+    "start": "pnpm --filter @knowflow/api start",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "pnpm -r --if-present test",
+    "test:integration": "pnpm --filter @knowflow/api test:integration",
+    "db:migrate": "pnpm --filter @knowflow/database migrate",
+    "db:seed": "pnpm --filter @knowflow/database seed",
+    "setup:env": "node scripts/setup-env.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "concurrently": "^9.2.1",
+    "prettier": "^3.6.0",
+    "typescript": "^5.9.0",
+    "vitest": "^5.1.2",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/pg": "^8.23.1",
+    "@types/d3-force": "^3.0.10",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/jest-dom": "^8.0.0",
+    "jsdom": "^31.3.0",
+    "@playwright/test": "^1.66.1",
+    "pdfkit": "^0.21.0",
+    "docx": "^9.21.0",
+    "pptxgenjs": "^4.0.1",
+    "sharp": "^0.34.0"
+  }
+}
