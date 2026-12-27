@@ -1,0 +1,66 @@
+name: Bug report
+description: 报告一个可复现的问题（请勿粘贴私人资料、API Key 或未脱敏日志）
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！提交前请确认已删除任何私人文档、API Key、Cookie、密码、数据库转储和个人知识库内容。
+        安全问题请不要在这里提交，请按 SECURITY.md 私下报告。
+  - type: input
+    id: version
+    attributes:
+      label: KnowFlow AI 版本
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: 部署方式
+      options:
+        - Docker Compose
+        - 本机 Node.js + PostgreSQL
+        - 开发模式 pnpm dev
+        - 其他
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 环境
+      placeholder: "OS / 浏览器 / Node / PostgreSQL 版本"
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 使用合成测试数据描述最小复现路径
+      placeholder: "1. 上传一个合成 TXT...\n2. ..."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望结果
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际结果
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 脱敏后的日志 / 截图（可选）
+      description: 请删除 Cookie、API Key、文档内容、用户名等隐私信息
+      render: shell
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: 隐私确认
+      options:
+        - label: 我已确认内容中没有私人资料、密钥或未脱敏日志
+          required: true
