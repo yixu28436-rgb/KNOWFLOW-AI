@@ -10,7 +10,7 @@ knowledge, conversations/citations, review data and operational records. **Origi
 are not stored in PostgreSQL**; they live in immutable content-addressed object storage
 (see [architecture.md](architecture.md)).
 
-## Tables (29 application tables + `schema_migrations`)
+## Tables (28 application tables + `schema_migrations`)
 
 ### Identity, settings and audit
 

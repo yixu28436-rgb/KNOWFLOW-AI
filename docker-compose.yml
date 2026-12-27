@@ -1,0 +1,166 @@
+# KnowFlow AI — single-host production deployment (web + api + PostgreSQL/pgvector)
+#
+#   node scripts/setup-env.mjs   # or bash scripts/setup-env.sh / edit .env yourself
+#   docker compose up -d --build
+#   open http://localhost:8080
+#
+# What runs:
+#   web      nginx (non-root, nginx-unprivileged) serving the PWA build and
+#            reverse-proxying /api -> api:8787. Published on 127.0.0.1:8080 only.
+#   api      Fastify API + in-process job worker (Node 24 native TypeScript).
+#            Not published on the host. Data (originals, backups, caches) on the
+#            `appdata` volume at /data. Auto-migrates + seeds on start.
+#   postgres pgvector/pgvector:pg16 on the internal compose network only
+#            (no published port). Extensions vector + pg_trgm are created by
+#            docker/postgres/init-extensions.sql on a fresh volume.
+#
+# Secrets come from the repo-root .env (Compose reads it automatically); they
+# are never baked into images. Required: POSTGRES_PASSWORD, APP_ENCRYPTION_KEY,
+# SESSION_SECRET. Optional: SETUP_TOKEN. See docker/README.md for the setup-token
+# flow, HTTPS/LAN notes, backups, upgrades and the optional S3/MinIO setup.
+#
+# NOTE: POSTGRES_PASSWORD is embedded in the API's DATABASE_URL. Use a URL-safe
+# password (scripts/setup-env.mjs generates base64url), or percent-encode any
+# reserved characters yourself. Use `docker compose config` to inspect the
+# fully-resolved configuration without starting anything.
+
+name: knowflow-ai
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-knowflow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required - run node scripts/setup-env.mjs}
+      POSTGRES_DB: ${POSTGRES_DB:-knowflow}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Runs once on a fresh pgdata volume, as the superuser POSTGRES_USER:
+      # CREATE EXTENSION IF NOT EXISTS vector; pg_trgm;
+      - ./docker/postgres/init-extensions.sql:/docker-entrypoint-initdb.d/10-knowflow-extensions.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    networks:
+      - knowflow
+    security_opt:
+      - no-new-privileges:true
+    # No `ports:` on purpose: PostgreSQL is reachable only from the compose
+    # network (and never from the host or LAN).
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:24-bookworm-slim}
+        PNPM_VERSION: ${PNPM_VERSION:-11.28.5}
+        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org}
+    image: knowflow-ai-api:local
+    restart: unless-stopped
+    init: true
+    environment:
+      # Runtime
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "8787"
+      # Built from POSTGRES_* so the API talks to the compose service, NOT the
+      # host-mapped 127.0.0.1 DATABASE_URL that may be present in local .env.
+      DATABASE_URL: "postgresql://${POSTGRES_USER:-knowflow}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required - run node scripts/setup-env.mjs}@postgres:5432/${POSTGRES_DB:-knowflow}"
+      # Secrets (no defaults; must come from .env / environment)
+      APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:?APP_ENCRYPTION_KEY is required - run node scripts/setup-env.mjs}
+      SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET is required - run node scripts/setup-env.mjs}
+      SETUP_TOKEN: ${SETUP_TOKEN:-}
+      # Data volume + application mode
+      DATA_DIR: /data
+      SERVE_WEB: "false"
+      AUTO_MIGRATE: "true"
+      WORKER_ENABLED: "true"
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-2}
+      # Public origin used for Origin checks. The API also always allows
+      # same-host origins, so http://127.0.0.1:8080 works too. Set
+      # PUBLIC_WEB_ORIGIN if you put the app behind another hostname (HTTPS).
+      WEB_ORIGIN: ${PUBLIC_WEB_ORIGIN:-http://localhost:8080}
+      TRUST_PROXY: "true"
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-100}
+      MAX_BATCH_FILES: ${MAX_BATCH_FILES:-20}
+      # Seeds the built-in local embedding model when true (semantic search /
+      # hybrid RAG work offline after the model is downloaded once). Set to
+      # "false" to skip it (smaller runtime, no model download).
+      LOCAL_EMBEDDING_ENABLED: ${LOCAL_EMBEDDING_ENABLED:-true}
+      # Storage: local filesystem on the appdata volume by default. To use an
+      # S3-compatible store instead, set STORAGE_DRIVER=s3 and S3_* in .env and
+      # see docker/README.md (optional MinIO override + docker-compose.s3.yml).
+      # Empty S3_* values are ignored by the API while STORAGE_DRIVER=local.
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_BUCKET: ${S3_BUCKET:-knowflow}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+      S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-true}
+    volumes:
+      - appdata:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      # /api/health must return 200 with status=ok and database=ok.
+      test: ["CMD", "node", "/usr/local/bin/knowflow-healthcheck.mjs"]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+    stop_grace_period: 30s
+    networks:
+      - knowflow
+    security_opt:
+      - no-new-privileges:true
+    # Not published on the host; reach it only through the web container.
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/web.Dockerfile
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:24-bookworm-slim}
+        NGINX_IMAGE: ${NGINX_IMAGE:-nginxinc/nginx-unprivileged:1.28-alpine}
+        PNPM_VERSION: ${PNPM_VERSION:-11.28.5}
+        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org}
+    image: knowflow-ai-web:local
+    restart: unless-stopped
+    ports:
+      # Loopback only by default. Put an HTTPS reverse proxy (Caddy/nginx/
+      # Traefik) in front before exposing KnowFlow to a LAN or the internet;
+      # the session cookie is Secure on non-loopback hosts and PWA install
+      # requires HTTPS.
+      - "127.0.0.1:${WEB_PORT:-8080}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    networks:
+      - knowflow
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  # PostgreSQL data (users, documents metadata, chunks, embeddings, backups index).
+  pgdata:
+  # Application data: originals under objects/, backups/, logs/, temp/, model cache.
+  # Back this up with `docker run --rm -v <project>_appdata:/data ...` (see docker/README.md).
+  appdata:
+
+networks:
+  knowflow:
+    driver: bridge

@@ -1,0 +1,54 @@
+# Build-context exclusions for docker/api.Dockerfile and docker/web.Dockerfile
+# (build context = repository root). Keep secrets, local data, tests and
+# installed dependencies out of the images and out of the build context.
+
+# VCS / editors / CI
+.git
+.gitignore
+.github
+.editorconfig
+.idea
+.vscode
+
+# Dependencies (installed inside the build stages from the lockfile)
+node_modules
+**/node_modules
+.pnpm-store
+.pnpm-debug.log*
+
+# Secrets and local environment (never bake into an image)
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Local data, backups, logs and caches
+storage
+backups
+logs
+*.log
+*.sqlite
+*.sqlite-*
+*.dump
+
+# Build / test output
+dist
+**/dist
+coverage
+playwright-report
+test-results
+.vite
+*.tsbuildinfo
+tests/e2e/.tmp
+
+# Not needed inside images
+docs
+tests
+docker/README.md
+README.md
+CHANGELOG.md
+CONTRIBUTING.md
+SECURITY.md
+docker-compose.yml

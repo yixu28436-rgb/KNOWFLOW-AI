@@ -45,6 +45,29 @@
 
 ---
 
+## 界面预览
+
+以下截图由真实 Chromium E2E 在完整的本地实例上生成，使用合成资料与**仅测试用的 mock AI 提供方**（不代表真实模型回答质量）。全部 15 张桌面/手机截图见
+[docs/screenshots](docs/screenshots/)，测试范围与未验证项见 [docs/test-report.md](docs/test-report.md)。
+
+| 知识库首页 | AI 知识助手 |
+| --- | --- |
+| ![知识库首页](docs/screenshots/03-home-desktop.png) | ![AI 知识助手](docs/screenshots/07-assistant-desktop.png) |
+| **智能搜索** | **知识图谱** |
+| ![智能搜索](docs/screenshots/06-search-desktop.png) | ![知识图谱](docs/screenshots/08-graph-desktop.png) |
+| **全部资料与详情** | **知识统计** |
+| ![全部资料与详情](docs/screenshots/04-library-desktop.png) | ![知识统计](docs/screenshots/10-stats-desktop.png) |
+| **学习与复习** | **系统设置** |
+| ![学习与复习](docs/screenshots/09-review-desktop.png) | ![系统设置](docs/screenshots/11-settings-desktop.png) |
+
+手机视图（390×844）：首页 / 资料库 / AI 助手。所有主页面同时经过桌面、平板和手机响应式与无横向溢出检查。
+
+| 手机首页 | 手机资料库 | 手机 AI 助手 |
+| --- | --- | --- |
+| ![手机首页](docs/screenshots/12-mobile-home.png) | ![手机资料库](docs/screenshots/13-mobile-library.png) | ![手机 AI 助手](docs/screenshots/15-mobile-assistant.png) |
+
+---
+
 ## 快速开始
 
 ### 方式一：Docker Compose（推荐）
@@ -248,6 +271,7 @@ pnpm --filter @knowflow/api test:integration
 
 - [安装与部署](docs/installation.md)
 - [用户指南](docs/user-guide.md)
+- [备份与恢复（含灾难恢复 CLI）](docs/backup-restore.md)
 - [架构设计](docs/architecture.md)
 - [数据库设计](docs/database.md)
 - [安全说明](docs/security.md)
@@ -256,6 +280,8 @@ pnpm --filter @knowflow/api test:integration
 - [测试报告](docs/test-report.md)
 - [安全策略](SECURITY.md)
 - [贡献指南](CONTRIBUTING.md)
+- [第三方依赖许可证审计](docs/licenses.md)
+- [发布与 GitHub 开源流程](docs/releasing.md)
 - [更新日志](CHANGELOG.md)
 
 ---
