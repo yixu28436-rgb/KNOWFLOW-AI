@@ -68,6 +68,11 @@ management with optional AI providers.
   mobile drawers/full-screen detail), dark/light/system themes, 10 navigation sections,
   command shortcut for global search, loading/empty/error states, confirmations for
   destructive actions, PWA manifest/icons/service worker and install support.
+- **Docker release distribution**: `Docker Release` GitHub Actions workflow builds and
+  pushes `linux/amd64` + `linux/arm64` API/web images to GHCR, validates the rendered
+  Compose bundle and attaches it (with setup scripts, README, digests and checksums) to the
+  GitHub Release. The CI `docker` job builds the images and runs a 32-check deployment
+  smoke test through nginx.
 - **Deployment and docs**: Dockerfiles for API and web, non-root nginx web image,
   PostgreSQL 16 + pgvector compose setup with internal DB network and loopback web port,
   optional S3/MinIO compose override, health checks, `.env` generation scripts (Node and
@@ -79,8 +84,11 @@ management with optional AI providers.
   6 database tests, 24 API unit tests, backend integration suites (96 tests), 30 web
   unit tests, and a 49-test Playwright E2E suite (49/49 passed on the final build with a
   dedicated E2E database, test-only mock AI provider and 15 committed screenshots); DR
-  CLI verification 31/31. See [docs/test-report.md](docs/test-report.md) for exactly what
-  was executed and what remains environment-dependent.
+  CLI verification 31/31. GitHub Actions CI runs quality/integration/E2E/Docker/security
+  checks green on the release packaging commits; the Docker Release workflow builds
+  multi-arch images and attaches the Compose bundle to the Release. See
+  [docs/test-report.md](docs/test-report.md) for exactly what was executed and what remains
+  environment-dependent.
 
 ### Security fixes during development
 
@@ -99,9 +107,11 @@ management with optional AI providers.
   cover real local embeddings and a mock OpenAI-compatible provider; **live third-party
   provider calls were not verified** in the build environment because no user API key was
   available. Provider-specific behavior/pricing is the user's responsibility.
-- Docker images/Compose were statically validated (compose config, nginx config and
-  functional nginx test) but **not built/run** in the Android proot build environment
-  (no Docker daemon); runtime container verification requires CI or a Docker host.
+- Docker images/Compose were validated by GitHub Actions CI on Linux/amd64 (image builds,
+  Compose startup and the deployment smoke test) and multi-architecture images
+  (linux/amd64 + linux/arm64) were published to GHCR with a Compose bundle for v0.1.0.
+  Docker Desktop runtime on Windows/macOS and arm64 image startup were not directly
+  exercised; S3/MinIO override merge and a live S3 bucket remain unverified.
 - Cross-platform real-device verification (Windows/macOS/iPad/Android tablets) was not
   physically performed; Chromium desktop/mobile viewports and responsive layouts were
   tested. See test report.
@@ -112,9 +122,9 @@ management with optional AI providers.
   vendored in the repository.
 - No external web search, browser clipper, mobile native apps, or real-time
   collaboration.
-- The source repository (`yixu28436-rgb/KNOWFLOW-AI`) has been created and the v0.1.0
-  source pushed by the owner's authorization; making the repository public and
-  publishing the GitHub Release still require explicit owner action.
+- The source repository (`yixu28436-rgb/KNOWFLOW-AI`) is public, `v0.1.0` is tagged and
+  released, and the Docker bundle is attached. No native OS installers or APK are provided;
+  the GitHub release description is an owner-editable snapshot and may lag later docs.
 
 ### Upgrade notes
 

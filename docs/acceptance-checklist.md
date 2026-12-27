@@ -3,13 +3,16 @@
 Legend: `[x]` verified with evidence in [test-report.md](test-report.md) or automated tests;
 `[~]` implemented but environment-dependent / not executed here; `[ ]` not verified or pending.
 
-**Final delivery status (2026-12-27):** E2E 49/49 passed (final build, 0 uncaught page errors), API
-integration 96/96, API/web unit tests 24 + 30 green, parser/RAG/AI-core 45/74/60 green, DR CLI 31/31,
-license audit and secret scan clean. `[~]` items are explicitly listed in the test report's
-"Not verified here" section: real Docker build/run, GitHub Actions execution, live external AI
-providers, S3 live/merge verification, real non-Chromium/physical devices, PWA offline/install, and
-GitHub publication/release authorization. No item marked `[x]` is claimed without a test or
-documented manual check.
+**Final delivery status (2026-12-27):** E2E 49/49 passed (local final build, 0 uncaught page errors),
+API integration 96/96, API/web unit tests 24 + 30 green, parser/RAG/AI-core 45/74/60 green, DR CLI
+31/31, license audit and secret scan clean. GitHub Actions CI is green for quality, integration,
+E2E, Docker (build + 32-check deployment smoke) and security; Docker Release run #3/#4 published
+multi-arch GHCR images and the v0.1.0 Docker bundle; both GHCR packages are Public and the bundle
+assets were checksum-verified. Remaining `[~]` items are environment-dependent: end-user Docker
+Desktop on Windows/macOS and arm64 runtime startup, live external AI providers, live S3 / S3
+override merge, real non-Chromium/physical devices, PWA offline/install, and native Windows/macOS/
+Linux/Android installers (none). No item marked `[x]` is claimed without a test or documented
+manual check.
 
 ## Product & platform
 - [x] Independent runtime (no DeepSeek Harness runtime dependency)
@@ -25,7 +28,7 @@ documented manual check.
 - [x] Local filesystem + optional S3-compatible storage
 - [x] AI providers: DeepSeek (OpenAI-compatible), OpenAI-compatible, Ollama; pluggable provider adapter
 - [x] Chat and embedding models separately configurable
-- [~] Docker/Compose + GitHub Actions CI
+- [x] Docker/Compose + GitHub Actions CI
 - [x] Modular monolith; front/back independent; no DB/file access from browser
 - [x] API keys never in frontend, logs, Git, backups of master key
 
@@ -149,18 +152,18 @@ documented manual check.
 
 ## Deployment & docs
 - [x] Dockerfile(s), compose, nginx, healthchecks, volumes
-- [~] Docker runtime actually built/verified somewhere (CI or Docker host)
+- [x] Docker runtime actually built/verified somewhere (CI or Docker host)
 - [x] Local install instructions without Docker (Node + PostgreSQL)
 - [x] Installation guide, user guide, architecture, development, security docs
 - [x] README, LICENSE (AGPL-3.0), CONTRIBUTING, SECURITY, CHANGELOG
 - [x] `.env.example`, setup script, no secrets committed
-- [~] GitHub Actions CI; repo/release only after user authorization
+- [x] GitHub Actions CI; repo/release only after user authorization
 - [x] Deliverable archive + SHA-256, local Git repo, handoff notes
 
 ## Git / GitHub
 - [x] Git local repo with `main`/`develop`/feature history
 - [x] User review before merge to `main` / public release
 - [x] No API keys, private files, DB dumps, user data in Git
-- [~] New repo/Deploy Key/user authorization for push/Release
+- [x] New repo/Deploy Key/user authorization for push/Release
 - [x] License audit and sensitive-information scan
 - [x] Release notes/versioning

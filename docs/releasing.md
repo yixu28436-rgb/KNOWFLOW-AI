@@ -1,27 +1,33 @@
 # Releasing and Publishing (Maintainer Guide)
 
-> **Important:** Creating a public GitHub repository, pushing the code, publishing Docker
-> images, and creating a GitHub Release require the repository owner's explicit approval.
-> The initial development environment had no account-level GitHub credentials for a new
-> repository. Do not publish without confirmation and without the checks below.
+> **Important:** Repository creation, pushes, public visibility, Docker image publication and
+> GitHub Releases are owner-authorized actions. For v0.1.0 the owner created the public
+> repository, added the deploy key, approved merging to `main`, published the Release and
+> set both GHCR packages public. Future releases and forks still need equivalent approval
+> and the checks below.
 
 ## Current repository state (v0.1.0)
 
-- Local Git repository: `/root/DSH output1/KnowFlow-AI`
-- `main`: reserved for user-reviewed releases (currently only the repository bootstrap and
-  docs; no feature merge has been made).
-- `develop`: reviewed feature history for v0.1.0.
-- Feature/fix branches: `feature/*`, `fix/*`.
+- Local Git repository: `/root/DSH output1/KnowFlow-AI`.
+- GitHub repository: **https://github.com/yixu28436-rgb/KNOWFLOW-AI** (public).
+- `main` and `develop`: reviewed v0.1.0 history; owner-approved merge to `main` and
+  publication were completed. `main` is the default branch.
+- `v0.1.0` tag and Release exist. Release assets: Docker compose bundle (zip/tar.gz),
+  rendered compose, image digest list, SHA256SUMS, plus automatic source archives.
+- GHCR: `ghcr.io/yixu28436-rgb/knowflow-ai-{api,web}:0.1.0` with `linux/amd64` and
+  `linux/arm64`; both packages were set Public and anonymous manifest access was verified.
+- New deploy key: `~/.ssh/knowflow_deploy_ed25519` (added by the owner to this repository
+  with write access). The old `~/.ssh/pkh_deploy_ed25519` remains scoped to the old plugin
+  repository.
 - Old plugin repository `yixu28436-rgb/Personal-knowledge-hub` (MIT, DeepSeek Harness
   Cordis plugin) is separate and is **not** the KnowFlow AI product. Do not push KnowFlow
   AI there.
-- Existing local SSH deploy key `~/.ssh/pkh_deploy_ed25519` is scoped to the old plugin
-  repository; it cannot create or push to a new repository.
-- See [test-report.md](test-report.md) for what was actually verified in the build
-  environment and what was not (Docker runtime, live external AI providers, physical
-  multi-device testing).
+- See [test-report.md](test-report.md) for what was actually verified: local tests/E2E,
+  GitHub Actions CI (quality, integration, E2E, Docker build + deployment smoke, security),
+  Docker Release and GHCR; and what remains unverified (Docker Desktop Windows/macOS and
+  arm64 runtime, live external AI providers, physical multi-device testing, S3 override).
 
-## Before any public release
+## Before each future release
 
 1. **User/maintainer review**: present the final diff, test report, delivery archive and
    known limitations. Obtain explicit approval to merge to `main` and create the public
@@ -37,10 +43,12 @@
    PostgreSQL 16 + pgvector, web build, and Playwright E2E against the built app. Record
    actual results in [test-report.md](test-report.md). Re-verify backups/restore
    (in-app + CLI) and local embedding.
-5. **Docker**: build both images and run `docker compose up -d` on a Docker host or CI;
-   run the smoke checks in [docker/README.md](../docker/README.md). The initial Android
-   proot environment could only validate compose/nginx statically — never label Docker
-   runtime "verified" without an actual build/run.
+5. **Docker**: the CI `docker` job builds both images, starts the stack and runs the
+   deployment smoke check (green for the v0.1.0 packaging commits). Re-run it for each
+   release, and run `docker compose up -d` plus the smoke checks in
+   [docker/README.md](../docker/README.md) on a Docker host if the Dockerfiles, Compose files
+   or release workflow changed. The `Docker Release` workflow builds/pushes the multi-arch
+   images and attaches the bundle; make any new GHCR packages Public.
 6. **Real AI provider**: optionally verify one configured provider with the user's own
    key/local Ollama. Do not commit keys. Mock provider tests are not live-provider
    verification; state this clearly.
@@ -48,10 +56,10 @@
    `node_modules`, `.env`, `storage` data, test artifacts), record its SHA-256, and check
    the contents. Keep the generation script/release checklist in the release notes.
 
-## GitHub repository creation (requires owner action)
+## GitHub repository setup (completed for v0.1.0; steps for future forks)
 
-Recommended new repository: `KnowFlow-AI` under the owner's account
-(`yixu28436-rgb`), initially **private** until the owner approves public release.
+For v0.1.0 the owner created `KNOWFLOW-AI` under `yixu28436-rgb`, added the deploy key, made
+it public and published the Release. The historical/for-fork procedure is:
 
 1. Owner creates an empty repository named `KnowFlow-AI` (no README/license generated,
    so there is no conflict with local history).
@@ -79,16 +87,21 @@ Recommended new repository: `KnowFlow-AI` under the owner's account
 1. Review `develop` against the test report and final diff.
 2. Create a PR/merge from `develop` → `main` (or fast-forward after approval); require
    green CI.
-3. Tag `v0.1.0` on the reviewed `main` commit:
+3. Tag the reviewed commit (for v0.1.0 this was `v0.1.0`, tag commit `f15d4b2`):
    ```bash
    git tag -a v0.1.0 -m "KnowFlow AI v0.1.0"
    git push origin v0.1.0
    ```
-4. Create a GitHub Release from the tag with notes derived from [CHANGELOG.md](../CHANGELOG.md),
-   attach the source archive and its SHA-256. Do not attach user data/backups.
-5. Optional: publish Docker images (e.g., GHCR) only after reviewing supply-chain,
-   licensing and image contents; never bake `.env` or user data. Record image digests in
-   release notes if published.
+4. Create a GitHub Release from the tag with notes derived from [CHANGELOG.md](../CHANGELOG.md).
+   For v0.1.0 the owner created the Release and the `Docker Release` workflow later
+   attached the Docker bundle; the Release description is an owner-editable snapshot and
+   should be updated if the changelog changes. Do not attach user data/backups.
+5. **Docker images / GHCR:** the `Docker Release` workflow builds `linux/amd64` +
+   `linux/arm64` images, pushes them to GHCR, validates the compose bundle and uploads the
+   zip/tar.gz bundle, rendered compose, image digest list and SHA256SUMS to the Release.
+   GHCR packages start private: a repository owner must change each package's visibility to
+   Public once (Packages → Package settings → Danger zone → Change visibility). For v0.1.0
+   this was done and anonymous manifest access was verified.
 
 ## Post-release
 
@@ -98,6 +111,10 @@ Recommended new repository: `KnowFlow-AI` under the owner's account
 - Keep backups of the repository and release assets according to your own policy.
 - Remove development credentials/secrets from any temporary shared locations; rotate if
   exposed.
+- Verify the new Release assets and GHCR images from outside GitHub (anonymous pull /
+  checksum) and update the Release description if it predates later docs. For v0.1.0 the
+  owner-created Release description is the initial changelog snapshot; the repository
+  README, CHANGELOG and test report now include the Docker/CI results.
 - Update `CHANGELOG.md`, this guide, and `test-report.md` for each release.
 
 ## Rollback

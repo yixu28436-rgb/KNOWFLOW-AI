@@ -173,8 +173,10 @@ compatibility (project license: AGPL-3.0-only).
 - E2E: Playwright with Chromium; QA uses `knowflow_e2e`. Browser downloads can be done
   with `pnpm exec playwright install chromium`; on Android proot use launch args
   `--no-sandbox --disable-dev-shm-usage`.
-- Docker must be verified on a Docker-capable host/CI; the initial Android proot build
-  environment cannot run Docker and this must be reported honestly, not faked.
+- Docker was verified in GitHub Actions CI (image builds, stack startup and deployment smoke
+  on Linux/amd64); the initial Android proot build environment cannot run Docker. Docker
+  Desktop on Windows/macOS and arm64 runtime startup remain host-specific checks — report
+  honestly and never fake container results.
 - Test results and environment limitations are recorded in [test-report.md](test-report.md).
 
 ## Security review checklist for changes

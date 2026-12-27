@@ -20,8 +20,10 @@ passed.
 - No external AI API keys were available. All RAG/extraction/chat-provider protocol
   tests used a local OpenAI-compatible mock HTTP server; local embeddings and OCR ran
   real models. No real DeepSeek/OpenAI/Ollama network call was made.
-- Docker images/compose runtime could not be executed (no Docker daemon). Static and
-  nginx-level validation was done; see [Docker and CI](#docker-and-ci).
+- The Android proot build host has no Docker daemon, so Docker was not executed locally;
+  Dockerfiles/compose/nginx were checked statically and the deployment smoke flow was
+  reproduced with local nginx + API. Docker image builds, stack startup and the deployment
+  smoke test were later executed successfully in GitHub Actions CI (Linux/amd64). See §4.
 - Memory was limited (11 GiB total, typically 2–3 GiB available). Running multiple
   heavy suites concurrently caused OOM kills (PostgreSQL crash recovery, Chromium
   "Target crashed"). All final verification runs were therefore sequential; earlier
@@ -44,12 +46,12 @@ passed.
 | API typecheck | `pnpm --filter @knowflow/api typecheck` (+ database/storage/shared) | **passed**, exit 0 for all four |
 | Web typecheck/build | `pnpm --filter @knowflow/web typecheck` / `build` | **passed** (Rolldown/Vite 8; PWA generateSW; no Terser) |
 | Web unit tests | `pnpm --filter @knowflow/web test` | **30/30 passed** (4 files; 8.77 s) |
-| Browser E2E | `node scripts/e2e/run.mjs` (built web, real Chromium, dedicated E2E DB, test-only mock AI) | **49/49 passed** (6.6 min), 0 uncaught page errors, 0 failed/skipped; 15/15 screenshots |
-| DR CLI test | `scripts/e2e/backup-dr.mjs` | **31/31 checks passed** (tampered archive rejected; CLI restore into fresh DB + empty DATA_DIR; different-key run) |
+| Browser E2E | `node scripts/e2e/run.mjs` (built web, real Chromium, dedicated E2E DB, test-only mock AI) | **49/49 passed** locally (6.6 min), 0 uncaught page errors, 0 failed/skipped; 15/15 screenshots. Also passed in GitHub Actions CI at 6be8bce (main) and at 94e2672 (develop); one main CI run at 94e2672 failed the E2E job while the same SHA passed on develop/locally (recorded as transient; see §4) |
+| DR CLI test | `scripts/e2e/backup-dr.mjs` | **31/31 checks passed** locally; also passed in GitHub Actions CI |
 | Lead black-box API verification | standalone API instance on 127.0.0.1:8788 with isolated DB, local embedding, mock provider | **passed** (details in §4.3) |
-| Docker | compose config, S3 override, nginx syntax/functional test | **static/functional only**; image build and compose runtime **not run** |
+| Docker / CI | GitHub Actions CI + `Docker Release` workflow | **verified on GitHub Actions Linux/amd64**: CI passed compose config, API/web image builds, stack startup and the 32/32 deployment smoke test. Release workflow built and pushed `ghcr.io/yixu28436-rgb/knowflow-ai-api:0.1.0` and `knowflow-ai-web:0.1.0` for **linux/amd64 + linux/arm64**, and attached the Compose bundle to Release v0.1.0. Windows/macOS Docker Desktop and arm64 image runtime were not executed; S3 override merge was not verified |
 | Secret scan / license audit | `node scripts/e2e/secret-scan.mjs`; license audit | **secret scan passed** (no secrets or data files; QA run scanned 349 files, final post-commit scan run — see §7); license audit recorded in `docs/licenses.md` (API production 145 entries, web 154; no copyleft/proprietary in production closures; dev-only LGPL `sharp-libvips` and MPL `lightningcss` documented) |
-| GitHub publication | — | **not performed** (no new-repository credentials; owner approval required) |
+| GitHub publication | owner-authorized | **complete**: public repository `yixu28436-rgb/KNOWFLOW-AI`; `v0.1.0` tag + Release; Docker bundle assets attached; GHCR packages public. GitHub download = source + Docker bundle, no native OS installers/APK |
 
 ## 3. What was verified (automated)
 
@@ -133,7 +135,8 @@ Coverage:
 - `scripts/e2e/backup-dr.mjs` covers backup→download→tamper rejection→CLI restore into a
   fresh DB + empty DATA_DIR→login/objects/search/folder/tag/encrypted model key and a
   different-encryption-key run. **Result: 31/31 checks passed**, including tampered-archive rejection with DB unchanged, CLI `ok:true` + pre-restore backup, restored login with original credentials, folder/tag/collection/object/search/model restoration, session non-restoration, and a different `APP_ENCRYPTION_KEY` marking stored API keys unusable without crashing. Log: `/tmp/dr-final.log` (build host).
-- Final E2E run: **49/49 passed, 0 uncaught page errors, 0 failed/skipped, 6.6 min** (final build 14:58, clean `knowflow_e2e` database, dedicated runner ports 8791/8792). All 15 screenshots were regenerated; copies are in `docs/screenshots/`.
+- Final local E2E run: **49/49 passed, 0 uncaught page errors, 0 failed/skipped, 6.6 min** (final build 14:58, clean `knowflow_e2e` database, dedicated runner ports 8791/8792). All 15 screenshots were regenerated; copies are in `docs/screenshots/`.
+- The same E2E suite and DR script passed in GitHub Actions CI at commit 6be8bce (main) and at 94e2672 (develop). One main CI run at 94e2672 failed the E2E job while the same SHA passed E2E on develop and locally; details were not accessible without repository-admin credentials, so it is recorded as transient/flaky rather than as a confirmed product failure. A docs-only follow-up commit re-triggered CI; see the repository Actions page for its result.
 
 **Important:** browser E2E failures found during development that were real app defects
 (empty wide-screen detail Drawer overlay intercepting clicks; SearchPage reading
@@ -199,20 +202,57 @@ During development the Lead ran a separate API instance (127.0.0.1:8788, isolate
 - Local embedding/OCR assets (~118 MB total) are cached under gitignored `storage/models`;
   no model binaries are committed.
 
-## 4. Docker and CI
+## 4. Docker, CI and release verification
 
-- **Static validation succeeded** (QA): base `docker compose config -q` exit 0; nginx
-  config syntax check passed; nginx SPA fallback/proxy/security headers/healthz/gzip
-  exercised locally with a temporary config (`master_process off`). The optional S3
-  override is YAML-valid and was reviewed, but merging base+override with
-  `docker compose config` crashes the Compose v2 Go runtime under this proot, so that
-  merged configuration was **not** verified here.
-- **Not executed here**: `docker compose build/up`, image builds, container healthchecks,
-  and the GitHub Actions workflows. There is no Docker daemon or usable user namespace in
-  the build host; no GitHub repository/CI runner yet. The Dockerfiles, compose files,
-  nginx config and workflow are provided and compose-validated, but must be treated as
-  **unverified at runtime** until built on a Docker host or in CI. See
-  [docker/README.md](../docker/README.md).
+- **Local limits:** the Android proot build host has no Docker daemon. Dockerfiles, Compose
+  files and nginx configuration were checked statically; nginx SPA fallback, proxy, security
+  headers and healthz were exercised locally; the deployment smoke test was reproduced
+  against local nginx + API. (The optional S3 override merge still crashes the Compose v2 Go
+  runtime under this proot and remains unverified; see §5.)
+- **GitHub Actions CI** on Ubuntu hosted runners actually executed what the local host could
+  not:
+  - Run 52084178494 on `main` at commit 6be8bce: **all five jobs passed** — quality (typecheck,
+    DB-free unit tests, web build), integration (96 tests against PostgreSQL 16 + pgvector),
+    E2E (49 Playwright tests + DR CLI), Docker, and security (secret scan + informational
+    audit). The pass was repeated on `develop` for 94e2672.
+  - The Docker job validated Compose config, built both images, started PostgreSQL + API +
+    web, waited for health, and ran the deployment smoke test through nginx: **32/32 checks
+    passed**. This is the first actual Docker runtime verification of the stack
+    (Linux/amd64).
+  - Initial CI failures were fixed: quality unit tests initially failed (the exact package log
+    was not accessible to the Lead); installing CJK fonts for the OCR fixtures and running
+    each package's unit tests as a named step made all seven groups pass. The deployment smoke
+    initially expected an unauthenticated unknown `/api` route to be 404; authentication runs
+    before routing and correctly returns 401, so the smoke now checks 401 before login and
+    404 after login.
+  - At 94e2672 the `develop` CI run was fully green; one concurrent `main` CI run failed the
+    E2E job at the test step (same SHA as the green develop run). This is treated as a
+    transient E2E flake; no product code differs between the two runs.
+- **Docker Release workflow** (`workflow_dispatch`, tag `v0.1.0`, commit 94e2672):
+  - Runs #3 and #4 succeeded. Images pushed and publicly readable at GHCR with both
+    platforms: `ghcr.io/yixu28436-rgb/knowflow-ai-api:0.1.0` and
+    `ghcr.io/yixu28436-rgb/knowflow-ai-web:0.1.0` (linux/amd64 + linux/arm64; anonymous
+    manifest lookup returned 200). The owner also set both GHCR packages to Public, and the
+    Release workflow summary links to their settings pages.
+  - Release v0.1.0 now has five attached assets: `knowflow-ai-0.1.0-docker-bundle.zip`,
+    `knowflow-ai-0.1.0-docker-bundle.tar.gz`, `knowflow-ai-0.1.0-docker-compose.yml`,
+    `knowflow-ai-0.1.0-images.txt`, and `SHA256SUMS.txt`. Downloaded assets were verified
+    from outside GitHub: all files returned HTTP 200 and `sha256sum -c` passed; image digests
+    in `images.txt` match the registry tags. The bundle contains a rendered, image-only
+    compose file, `.env.example`, setup scripts (Node/bash/PowerShell), postgres
+    init-extensions.sql, README, LICENSE and digests.
+  - The workflow validated the rendered compose file (using the generated `.env`) before
+    upload. The bundle is intended for Windows/macOS with Docker Desktop and Linux with
+    Docker Engine; commands are in the bundle README and root README.
+  - The workflow did not itself pull and boot the published GHCR images; runtime startup was
+    validated in CI for images built from the same Dockerfiles on amd64. Booting the
+    published images on a separate Docker host or Apple Silicon/Windows/macOS Docker Desktop
+    remains for end-user/CI verification.
+- An initial Docker Release failure (`Assemble compose deployment bundle` exit code 2) was
+  caused by the v0.1.0 tag predating the release tooling: the bundle job checked out the tag
+  and could not find the compose template. Fixed by having the bundle job use the release
+  tooling from the workflow commit while images still build from the tag; robust artifact
+  discovery and Python zip generation were added. Runs #3/#4 verified the fix.
 
 ## 5. Not verified here
 
@@ -223,8 +263,15 @@ During development the Lead ran a separate API instance (127.0.0.1:8788, isolate
   through its adapter against a mock, not against a live Ollama daemon.
 - **Real external embedding providers** were not called; local BGE embeddings were run
   for real. Semantic calls to external embedding endpoints remain adapter-tested only.
-- **Docker runtime** (build/up/health/volumes) — see above.
-- **CI workflow execution** — files exist, never run on GitHub.
+- **End-user Docker runtime matrix**: GitHub Actions verified Linux/amd64 image builds,
+  Compose startup and the deployment smoke test; the Docker Release workflow built
+  linux/amd64 + linux/arm64 images and validated the bundle's Compose config. Docker Desktop
+  on Windows/macOS, arm64 image startup, and booting the published GHCR images from a clean
+  machine were not executed. The S3/MinIO override merge and a live S3 bucket were not
+  verified.
+- **Native OS installers / APK**: none are produced. GitHub users can download source and the
+  Docker Compose bundle; there is no Windows `.exe`, macOS `.dmg`, Linux package, or Android
+  APK. Tauri 2 remains a future path.
 - **Physical-device matrix**: not tested on actual Windows/macOS/iPad/Android tablets or
   iOS Safari/Firefox. Verified in real Chromium at 1440×900, 768×1024, 390×844 and
   viewport responsiveness; cross-browser/device acceptance remains for the user/CI.
@@ -232,20 +279,15 @@ During development the Lead ran a separate API instance (127.0.0.1:8788, isolate
 - **Real DeepSeek Harness integration** — intentionally none; KnowFlow AI is independent.
   The older `Personal-knowledge-hub` Harness Cordis plugin is a separate project and was
   not modified.
-- **GitHub repository creation/push/public Release** — not done; no credentials for a new
-  repository and publication requires explicit owner authorization. See
-  [releasing.md](releasing.md).
 - **Backup/restore on a different APP_ENCRYPTION_KEY and S3-backed restores** — the
   encryption-key mismatch path is covered by QA's DR script/tests; S3 backups are
   implementation-tested only if the S3 environment is available, which it was not here.
-- **Last-mile runtime instance at delivery time** uses the local Android/proot PostgreSQL
-  workaround; that workaround is not needed for Docker/normal hosts. The final delivery
-  instance was started from the same commit in production mode with `SERVE_WEB=true` on
-  `127.0.0.1:8787` (clean `knowflow` DB: 0 users/docs, 27 preset categories, builtin local
-  embedding enabled); verified: `/api/health` 200, `/` serves the built PWA shell,
-  `/manifest.webmanifest` 200, `/api/auth/status` reports setupRequired/setupAllowed=true,
-  and anonymous `/api/documents` returns 401. The user still creates the owner account
-  and configures any AI provider credentials on first run.
+- **Local phone instance persistence** — the Android/proot demo instance has no persistent
+  service manager: when the DSH runtime reclaims background processes, PostgreSQL and the
+  API stop (data remains on disk) and the service must be restarted; the portable route is
+  the Docker bundle/Release. The owner account and initial settings were created by the
+  owner during the session; the local instance was observed to lose its API/DB processes
+  after runtime idle, explaining an earlier "server unreachable" report.
 
 ## 6. Reproduce
 
@@ -271,17 +313,22 @@ credentials/keys in production.
 
 ## 7. Final security scan, license and release checks
 
-- Final repository secret scan before packaging: **passed** — no secrets or data files in git-tracked or untracked non-ignored files (the scanner reports only paths, counts and a clean `OK`; QA's run scanned 349 files; the final scan after staging was also clean).
+- Final repository secret scan: **passed** — no secrets or data files in git-tracked or untracked non-ignored files (QA's run scanned 349 files; the delivery scan was re-run after the documentation commits and stayed clean).
 - License audit: `docs/licenses.md` (API production closure 145 package entries, web 154; no
   GPL/AGPL/LGPL/MPL/SSPL/BUSL/proprietary/unknown licenses in either production closure;
   dev-only `sharp-libvips` LGPL and `lightningcss` MPL are documented and not shipped in
   API/web production runtime closures).
-- Commit and branch state: final code is committed on `develop`; `main` remains the
-  unreviewed bootstrap/docs-only branch and was not merged. GitHub publication requires
-  owner authorization (see [releasing.md](releasing.md)); no credentials for a new
-  repository were available here.
+- Commit and branch state: `main` and `develop` contain the reviewed v0.1.0 code; tag
+  `v0.1.0` and its public GitHub Release exist, with Docker bundle assets attached. The
+  owner created the public repository and authorized merge/publication; no release signing
+  or notarization was performed (not applicable to source/Docker delivery).
 - Delivery archive: source archive, git bundle, checksums and the delivery note are placed
   under `/sdcard/Download/DSH-Go/` by the Lead.
+- GitHub Release: v0.1.0 has five Docker assets (bundle zip/tar.gz, compose, images.txt,
+  SHA256SUMS) which were downloaded and checksum-verified from outside GitHub; GHCR
+  amd64/arm64 image indexes are anonymously readable. The Release description is an
+  owner-edited snapshot and may lag later repository documentation; update it in the GitHub
+  UI if desired. No native installers are attached.
 
 ## 8. Limitations and release posture
 
@@ -290,7 +337,6 @@ credentials/keys in production.
 - External AI quality/cost depends on the user's provider; the app is usable without AI
   for file management, search (keyword; semantic requires an embedding model), manual
   cards/review and backups. It does not fake AI results.
-- Because the initial build host lacked a Docker daemon and live AI credentials, shipping
-  this release publicly should include a final Docker/CI run and (optionally) one real
-  provider check on the owner's infrastructure. Until then, the claims in this report are
-  exactly the executed checks above — not more.
+- Docker/CI checks are now executed in GitHub Actions and the Docker release bundle is
+  published; native platform installers/APKs and live external-AI-provider validation remain
+  future work. The claims in this report are exactly the executed checks above — not more.

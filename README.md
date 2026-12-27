@@ -76,7 +76,7 @@
 
 #### A. 直接使用 Release 发布包（预构建镜像，无需本机构建）
 
-仓库的 [`Docker Release` 工作流](.github/workflows/docker-release.yml) 会在发布 tag 时，或手动触发时，生成：
+v0.1.0 的 Docker 发布包已经生成并附在 [v0.1.0 Release](https://github.com/yixu28436-rgb/KNOWFLOW-AI/releases/tag/v0.1.0)（`knowflow-ai-0.1.0-docker-bundle.zip/.tar.gz`、compose、`images.txt`、`SHA256SUMS.txt`）。该 [`Docker Release` 工作流](.github/workflows/docker-release.yml) 会在发布新 tag 时，或手动触发时，生成：
 
 - `knowflow-ai-<version>-docker-bundle.zip` / `.tar.gz`：含 `docker-compose.yml`、`.env.example`、初始化脚本、`README.md`、`images.txt`（镜像地址与 digest）；
 - GHCR 上的多架构镜像 `ghcr.io/<owner>/knowflow-ai-api:<version>` 与 `ghcr.io/<owner>/knowflow-ai-web:<version>`（默认尝试 `linux/amd64` + `linux/arm64`）。
@@ -97,7 +97,7 @@ docker compose up -d
 
 打开 <http://localhost:8080>，输入脚本打印的**初始化令牌**，创建本地管理员账号。
 
-> **首次发布后需要仓库所有者做一次操作**：GHCR 的包默认是 Private，即使仓库已公开。请把 `knowflow-ai-api` 与 `knowflow-ai-web` 两个 Package 的可见性改为 Public（Packages → Package settings → Danger Zone → Change visibility），否则匿名 `docker pull` 会失败。工作流运行摘要里会给出直接链接。
+> **GHCR 包的可见性**：GHCR 的 Package 默认是 Private，即使仓库已公开。`v0.1.0` 的 `knowflow-ai-api` 与 `knowflow-ai-web` 两个包已设为 Public，匿名可拉取（`linux/amd64` + `linux/arm64`）；未来首次发布的新包仍需仓库所有者把 Package visibility 改为 Public（Packages → Package settings → Danger Zone → Change visibility）。工作流运行摘要里会给出直接链接。
 
 #### B. 从源码构建
 
@@ -278,7 +278,7 @@ pnpm --filter @knowflow/api test:integration
 
 开发约束、测试数据库、迁移写法、提交规范见 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [docs/development.md](docs/development.md)。
 
-本项目在当前构建环境的实际验证记录（包括真实浏览器 E2E、本地 Embedding、数据库、未验证的 Docker/外部 AI 项）见 [docs/test-report.md](docs/test-report.md)。我们不会把未运行验证的项目标记为通过。
+本项目在本地与 GitHub Actions CI 的实际验证记录（真实浏览器 E2E、本地 Embedding、数据库、Docker 镜像构建与部署冒烟、GitHub Release 附件校验，以及未验证的真实外部 AI/设备矩阵）见 [docs/test-report.md](docs/test-report.md)。我们不会把未运行验证的项目标记为通过。
 
 ---
 
@@ -291,7 +291,7 @@ pnpm --filter @knowflow/api test:integration
 - 图片解析依赖本地 OCR 语言数据（eng + chi_sim），首次使用可能需要下载；离线时会对缺失数据给出明确错误。
 - DOCX/PPTX 提供结构化文本预览而非像素级版式还原；扫描/加密/损坏文件会如实报告状态。
 - 跨平台：以响应式 PWA + 浏览器为目标；真实 Windows/macOS/iPad/Android 平板设备验收需由使用者/CI 参与（见测试报告）。
-- 本仓库的 Docker 构建/运行、对外部 AI 供应商的真实网络调用，需要在具备 Docker 与用户 API Key 的环境中完成验证；未验证项在测试报告中明确列出。
+- 本仓库的 Docker 构建/运行已由 GitHub Actions CI 在 Linux/amd64 上验证，v0.1.0 已发布 GHCR 多架构镜像与 Compose 发布包；Windows/macOS Docker Desktop 与 arm64 实际运行、对外部 AI 供应商的真实网络调用仍需在相应环境验证；未验证项在测试报告中明确列出。
 - 旧仓库 `Personal-knowledge-hub`（DeepSeek Harness 插件）与本项目独立，不包含在本仓库中。
 
 ---

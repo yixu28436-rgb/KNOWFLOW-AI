@@ -4,34 +4,26 @@ This directory contains the production container setup and the nginx config.
 For local development see the root `README.md`/`docs/development.md`; a short
 non-Docker install is also included at the bottom of this file.
 
-> **Verification status (important).** This project was built on an Android
-> proot device without a Docker daemon, so the images and the running stack are
-> **not** verified there. What *was* verified locally:
-> - `docker compose config` for `docker-compose.yml` (passes; ports, env and
->   dependencies resolve). The optional S3 override is valid YAML and its
->   interpolation/requirements were reviewed, but merging both files with
->   `docker compose -f docker-compose.yml -f docker/docker-compose.s3.yml config`
->   crashes the Go runtime in this proot (signal 23 / traceback unwind) — run
->   that check on a Docker host; CI's docker job does not use the override;
-> - `nginx -t` for `docker/nginx.conf`, plus a local functional run of the
->   nginx server block (SPA fallback, `no-store` shell, immutable assets,
->   security headers/CSP, `/api` proxy with `Host`/`X-Forwarded-*`, gzip,
->   `/healthz`). The proot cannot spawn nginx workers, so that run used a
->   temporary `master_process off` main config; the Docker image is unaffected;
-> - `node --check` / static review of the healthcheck and smoke scripts; fixture
->   and unit/integration tests on the host;
-> - the browser E2E suite against the built web + API + PostgreSQL (49/49,
->   15 screenshots) and the backup/restore DR CLI test (31/31 checks) — see
->   `tests/e2e/README.md`; these do **not** exercise nginx or containers.
+> **Verification status (updated 2026-12-27).** The Android proot build host has no
+> Docker daemon, so local Docker builds/runs are not possible there. What was verified
+> locally: `docker compose config` for `docker-compose.yml`; `nginx -t` plus a functional
+> run of the nginx server block (`master_process off`); static checks of healthcheck/smoke
+> scripts; browser E2E (49/49) and DR CLI (31/31) without containers. The optional S3
+> override was reviewed but merging base+override with Compose v2 crashes the Go runtime in
+> this proot; validate it on a Docker host. MinIO/HTTPS reverse proxy are not exercised here.
 >
-> **Not verified locally:** `docker build` (base image pull, native module
-> prebuilt binaries for linux/amd64 + linux/arm64, pnpm install inside Docker),
-> `docker compose up`, the non-root nginx image, MinIO profile, HTTPS reverse
-> proxy. CI (`.github/workflows/ci.yml`, job **docker**) builds both images,
-> boots the real stack and runs `scripts/e2e/docker-smoke.mjs` through nginx;
-> the **e2e** job runs the browser suite and the backup DR test
-> (`scripts/e2e/backup-dr.mjs`). Run those jobs (or `docker compose up` on a
-> Docker host) before treating deployment as verified.
+> **Verified in GitHub Actions:** the `CI` **docker** job builds both images on
+> ubuntu-latest/amd64, boots PostgreSQL + API + nginx, and passes the deployment smoke test
+> (`scripts/e2e/docker-smoke.mjs`, 32/32 checks). The `Docker Release` workflow builds
+> `linux/amd64` + `linux/arm64` images, pushes them to GHCR, validates the rendered compose
+> bundle and attaches it to the GitHub Release. For v0.1.0, runs #3/#4 succeeded; the bundle
+> assets were downloaded/checksum-verified and the GHCR image indexes are anonymously
+> readable (both packages public).
+>
+> **Still not verified:** Docker Desktop runtime on Windows/macOS, booting the arm64 images,
+> booting the published GHCR images on a clean separate host, the S3/MinIO override and
+> live S3, MinIO profile, and HTTPS reverse-proxy deployment. Never label those as verified
+> without actually running them.
 
 ---
 

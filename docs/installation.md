@@ -67,6 +67,17 @@ The first build downloads Node/nginx/PostgreSQL images and installs npm dependen
 
 Open **<http://localhost:8080>**.
 
+### 2.3b Prebuilt release bundle (no local build)
+
+The v0.1.0 GitHub Release includes a Docker bundle with prebuilt `linux/amd64`/`linux/arm64`
+images, a composed `docker-compose.yml`, setup scripts and checksums. Download
+`knowflow-ai-0.1.0-docker-bundle.zip`/`.tar.gz` from
+<https://github.com/yixu28436-rgb/KNOWFLOW-AI/releases/tag/v0.1.0>, extract it, then run the
+setup script (`powershell -ExecutionPolicy Bypass -File .\scripts\setup-env.ps1` on Windows
+or `bash scripts/setup-env.sh` on macOS/Linux) and `docker compose up -d`. The two GHCR
+packages are Public; if pulling fails with unauthorized, the package visibility/owner step
+described in the bundle README must be applied. No local Node build is required for this path.
+
 ### 2.4 First-run setup
 
 On a clean database, the app shows an initialization screen:
@@ -337,7 +348,7 @@ Keys are encrypted at rest and never returned by the API. They are not included 
 
 ## 10. What is not covered here
 
-- **Docker runtime verification**: this documentation was written in an environment without a Docker daemon. CI (once a GitHub repository is connected) and your Docker host must be used to build/start the containers; see the test report for actual verified items and any remaining unverified steps.
+- **Docker runtime verification**: GitHub Actions CI has built both images, started the stack and passed the deployment smoke test on Linux/amd64. The v0.1.0 release workflow built/pushed multi-arch images and attached the compose bundle. Docker Desktop on Windows/macOS, arm64 image startup and S3/MinIO override behavior have not been executed; see the test report for the exact matrix.
 - **External AI providers**: behavior, pricing, rate limits and data policies depend on the provider; real provider testing requires your own API key. Automated tests use a local mock for protocol/citation validation and local embeddings for semantic search.
 - **Tauri 2**: not part of v0.1.0; planned as an optional wrapper for a later version.
 - **Real device testing** (Windows/macOS/iPad/Android tablets): use responsive browser testing plus your own device acceptance; report any device-specific issues.
