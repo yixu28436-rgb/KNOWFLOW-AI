@@ -162,7 +162,7 @@ jobs:
           cat "image-info/image-info-${SERVICE}.txt"
 
       - name: Upload image reference artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: image-info-${{ matrix.service }}
           path: image-info/image-info-${{ matrix.service }}.txt
