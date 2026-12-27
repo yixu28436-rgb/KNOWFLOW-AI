@@ -53,10 +53,69 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
-      # DB-free unit tests: shared, storage, database (migration parsing, reset
-      # guard), api unit tests (crypto/CSRF/path/SM-2/citation helpers).
-      - name: Unit tests
-        run: pnpm test
+      # CJK fonts make the parser OCR fixtures exercise the Chinese OCR path too.
+      # The real model/OCR tests download their small assets on first use and
+      # cache them under storage/models (gitignored); they need internet access.
+      - name: Install CJK fonts for OCR fixtures
+        shell: bash
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk >/dev/null
+
+      # DB-free unit tests, one step per package so a failure immediately names
+      # the package in the job UI/API. Output is also kept for the job summary.
+      - name: Unit tests — document-parser
+        shell: bash
+        run: |
+          set -o pipefail
+          pnpm --filter @knowflow/document-parser test 2>&1 | tee -a unit-test.log
+
+      - name: Unit tests — rag
+        shell: bash
+        run: |
+          set -o pipefail
+          pnpm --filter @knowflow/rag test 2>&1 | tee -a unit-test.log
+
+      - name: Unit tests — ai-core
+        shell: bash
+        run: |
+          set -o pipefail
+          pnpm --filter @knowflow/ai-core test 2>&1 | tee -a unit-test.log
+
+      - name: Unit tests — storage
+        shell: bash
+        run: |
+          set -o pipefail
+          pnpm --filter @knowflow/storage test 2>&1 | tee -a unit-test.log
+
+      - name: Unit tests — database
+        shell: bash
+        run: |
+          set -o pipefail
+          pnpm --filter @knowflow/database test 2>&1 | tee -a unit-test.log
+
+      - name: Unit tests — API (unit)
+        shell: bash
+        run: |
+          set -o pipefail
+          pnpm --filter @knowflow/api test 2>&1 | tee -a unit-test.log
+
+      - name: Unit tests — web
+        shell: bash
+        run: |
+          set -o pipefail
+          pnpm --filter @knowflow/web test 2>&1 | tee -a unit-test.log
+
+      - name: Publish unit-test failure details
+        if: failure()
+        shell: bash
+        run: |
+          {
+            echo '### Unit tests failed — last 160 log lines'
+            echo '```text'
+            tail -n 160 unit-test.log 2>/dev/null || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build web (Vite 8 / Rolldown)
         run: pnpm --filter @knowflow/web build

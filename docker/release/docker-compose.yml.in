@@ -1,0 +1,117 @@
+# KnowFlow AI — Docker release deployment (prebuilt images from GHCR)
+#
+# This file is rendered by .github/workflows/docker-release.yml. __IMAGE_PREFIX__
+# and __VERSION__ are replaced with the release's registry namespace and version.
+#
+# Windows / macOS / Linux (Intel or Apple Silicon):
+#   1. Extract the release bundle.
+#   2. Create .env:  powershell -ExecutionPolicy Bypass -File .\scripts\setup-env.ps1
+#                    (Windows; uses Docker) or: bash scripts/setup-env.sh (macOS/Linux,
+#                    needs openssl) or: node scripts/setup-env.mjs (if Node.js 24 is installed)
+#   3. docker compose up -d
+#   4. Open http://localhost:8080 and finish first-run setup with the token printed by step 2.
+#
+# This file contains NO build sections: images are pulled from GHCR.
+
+name: knowflow-ai
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-knowflow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required - run the setup-env script from this bundle}
+      POSTGRES_DB: ${POSTGRES_DB:-knowflow}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Runs once on a fresh pgdata volume, as the superuser POSTGRES_USER:
+      # CREATE EXTENSION IF NOT EXISTS vector; pg_trgm;
+      - ./docker/postgres/init-extensions.sql:/docker-entrypoint-initdb.d/10-knowflow-extensions.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    networks:
+      - knowflow
+    security_opt:
+      - no-new-privileges:true
+
+  api:
+    image: __IMAGE_PREFIX__/knowflow-ai-api:__VERSION__
+    restart: unless-stopped
+    init: true
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "8787"
+      DATABASE_URL: "postgresql://${POSTGRES_USER:-knowflow}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required - run the setup-env script from this bundle}@postgres:5432/${POSTGRES_DB:-knowflow}"
+      APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:?APP_ENCRYPTION_KEY is required - run the setup-env script from this bundle}
+      SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET is required - run the setup-env script from this bundle}
+      SETUP_TOKEN: ${SETUP_TOKEN:-}
+      DATA_DIR: /data
+      SERVE_WEB: "false"
+      AUTO_MIGRATE: "true"
+      WORKER_ENABLED: "true"
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-2}
+      WEB_ORIGIN: ${PUBLIC_WEB_ORIGIN:-http://localhost:8080}
+      TRUST_PROXY: "true"
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-100}
+      MAX_BATCH_FILES: ${MAX_BATCH_FILES:-20}
+      LOCAL_EMBEDDING_ENABLED: ${LOCAL_EMBEDDING_ENABLED:-true}
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_BUCKET: ${S3_BUCKET:-knowflow}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+      S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-true}
+    volumes:
+      - appdata:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "/usr/local/bin/knowflow-healthcheck.mjs"]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+    stop_grace_period: 30s
+    networks:
+      - knowflow
+    security_opt:
+      - no-new-privileges:true
+
+  web:
+    image: __IMAGE_PREFIX__/knowflow-ai-web:__VERSION__
+    restart: unless-stopped
+    ports:
+      # Loopback only by default. Put an HTTPS reverse proxy in front before
+      # exposing KnowFlow to a LAN or the internet; PWA install requires HTTPS
+      # on non-loopback hosts.
+      - "127.0.0.1:${WEB_PORT:-8080}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    networks:
+      - knowflow
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  pgdata:
+  appdata:
+
+networks:
+  knowflow:
+    driver: bridge

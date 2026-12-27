@@ -137,8 +137,15 @@ async function main() {
     `HTTP ${deep.res.status} content-type=${deep.res.headers.get('content-type')}`,
   );
 
-  const missingApi = await request('GET', '/api/this-route-does-not-exist');
-  ok(missingApi.res.status === 404 && missingApi.data?.error?.code === 'NOT_FOUND', 'unknown API route → JSON 404', `HTTP ${missingApi.res.status}`);
+  // Authentication runs before routing, so an unauthenticated unknown /api path
+  // must be rejected with the normal 401 envelope; the 404 check is done after
+  // login below (information disclosure is avoided either way).
+  const mayMissingApi = await request('GET', '/api/this-route-does-not-exist');
+  ok(
+    mayMissingApi.res.status === 401 && mayMissingApi.data?.error?.code === 'UNAUTHENTICATED',
+    'unauthenticated unknown API route → JSON 401',
+    `HTTP ${mayMissingApi.res.status}`,
+  );
 
   const postgresReachable = await request('GET', '/api/system/health');
   ok(postgresReachable.res.status === 401, 'unauthenticated /api/system/health → 401', `HTTP ${postgresReachable.res.status}`);
@@ -180,6 +187,14 @@ async function main() {
   // CSRF must be enforced on mutations.
   const noCsrf = await request('POST', '/api/folders', { json: { name: 'smoke-no-csrf' }, headers: { 'X-CSRF-Token': '' }, sendOrigin: false });
   ok(noCsrf.res.status === 403, 'mutation without CSRF header is rejected', `HTTP ${noCsrf.res.status} code=${noCsrf.data?.error?.code}`);
+
+  // Authenticated unknown API route must be a JSON 404 (not an SPA HTML page).
+  const missingApi = await request('GET', '/api/this-route-does-not-exist');
+  ok(
+    missingApi.res.status === 404 && missingApi.data?.error?.code === 'NOT_FOUND',
+    'authenticated unknown API route → JSON 404',
+    `HTTP ${missingApi.res.status}`,
+  );
 
   // ---- 4. upload → ingest → download -----------------------------------------
   const marker = `KnowFlowDockerSmoke-${Date.now()}`;

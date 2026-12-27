@@ -70,9 +70,38 @@
 
 ## 快速开始
 
-### 方式一：Docker Compose（推荐）
+### 方式一：Docker（推荐）
 
-前置：Docker Engine 24+ 与 Compose v2；Node.js 24 或 OpenSSL（用于生成 `.env` 密钥）。
+前置：Docker Desktop（Windows/macOS，Windows 建议 WSL2 后端）或 Docker Engine 24+ 与 Compose v2（Linux）。`docker compose version` 可用。
+
+#### A. 直接使用 Release 发布包（预构建镜像，无需本机构建）
+
+仓库的 [`Docker Release` 工作流](.github/workflows/docker-release.yml) 会在发布 tag 时，或手动触发时，生成：
+
+- `knowflow-ai-<version>-docker-bundle.zip` / `.tar.gz`：含 `docker-compose.yml`、`.env.example`、初始化脚本、`README.md`、`images.txt`（镜像地址与 digest）；
+- GHCR 上的多架构镜像 `ghcr.io/<owner>/knowflow-ai-api:<version>` 与 `ghcr.io/<owner>/knowflow-ai-web:<version>`（默认尝试 `linux/amd64` + `linux/arm64`）。
+
+在 [Releases](https://github.com/yixu28436-rgb/KnowFlow-AI/releases) 下载对应版本的 Docker 包，解压后：
+
+```powershell
+# Windows PowerShell（用 Docker 中的 Node 生成 .env，不需要本机安装 Node）
+powershell -ExecutionPolicy Bypass -File .\scripts\setup-env.ps1
+docker compose up -d
+```
+
+```bash
+# macOS / Linux（需要 openssl；若已装 Node.js 24 也可用 node scripts/setup-env.mjs）
+bash scripts/setup-env.sh
+docker compose up -d
+```
+
+打开 <http://localhost:8080>，输入脚本打印的**初始化令牌**，创建本地管理员账号。
+
+> **首次发布后需要仓库所有者做一次操作**：GHCR 的包默认是 Private，即使仓库已公开。请把 `knowflow-ai-api` 与 `knowflow-ai-web` 两个 Package 的可见性改为 Public（Packages → Package settings → Danger Zone → Change visibility），否则匿名 `docker pull` 会失败。工作流运行摘要里会给出直接链接。
+
+#### B. 从源码构建
+
+前置：Node.js 24 或 OpenSSL（用于生成 `.env` 密钥）。
 
 ```bash
 git clone https://github.com/yixu28436-rgb/KnowFlow-AI.git
@@ -90,10 +119,10 @@ docker compose up -d --build
 
 - 默认只把 Web 端口绑定在 `127.0.0.1:8080`；PostgreSQL 不对外暴露。
 - 需要局域网/平板访问时，请使用 HTTPS 反向代理并修改绑定设置，详见 [docs/installation.md](docs/installation.md)。
-- 首次运行会拉取镜像并构建，耗时取决于网络；本地中文 Embedding 模型约 24 MB，会在首次使用时按需下载并缓存（可在设置中查看状态）。
+- 从源码构建时首次运行会拉取镜像并构建，耗时取决于网络；本地中文 Embedding 模型约 24 MB，会在首次使用时按需下载并缓存（可在设置中查看状态）。
 - 数据保存在 Docker 命名卷中：PostgreSQL、原件/AI 派生数据、备份与模型缓存。升级前请先备份。
 
-> Docker 镜像构建与运行需要 Docker 环境；在无法运行 Docker 的受限环境里，请使用下面的本机安装方式，或在 CI/自己的机器上验证容器配置。
+> Docker 镜像构建与运行需要 Docker 环境；在无法运行 Docker 的受限环境里，请使用下面的本机安装方式。仓库 CI 的 Docker 任务会在 GitHub Actions 的 Linux runner 上实际构建并冒烟测试；本发布包也提供预构建镜像以避免用户本机构建。
 
 ### 方式二：本机运行（Node.js + PostgreSQL）
 

@@ -1,0 +1,295 @@
+name: Docker Release
+
+# Builds multi-architecture API/web images, pushes them to GitHub Container
+# Registry and attaches a ready-to-run Docker Compose bundle to the GitHub
+# Release for the tag.
+#
+# Triggers:
+#   - push of a version tag vX.Y.Z (creates/updates that tag's Release assets)
+#   - manual dispatch on an existing tag (useful to (re)generate assets for a
+#     release that was published before this workflow existed)
+#
+# One-time owner action after the first run: make the two GHCR packages public
+# (Packages -> package -> Package settings -> Change visibility -> Public).
+# GHCR packages are private by default even when the repository is public; the
+# workflow summary links directly to the package settings pages.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing git tag to package (for example v0.1.0)'
+        required: true
+        default: 'v0.1.0'
+      platforms:
+        description: 'Docker target platforms'
+        required: true
+        default: 'linux/amd64,linux/arm64'
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  prepare:
+    name: Resolve release tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
+      image_prefix: ${{ steps.meta.outputs.image_prefix }}
+      platforms: ${{ steps.meta.outputs.platforms }}
+      owner: ${{ steps.meta.outputs.owner }}
+    steps:
+      - name: Validate tag and compute image namespace
+        id: meta
+        shell: bash
+        env:
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_PLATFORMS: ${{ github.event.inputs.platforms }}
+        run: |
+          set -euo pipefail
+          tag="${INPUT_TAG:-$REF_NAME}"
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Release tag must look like v1.2.3 (got: $tag)"
+            exit 1
+          fi
+          version="${tag#v}"
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          platforms="${INPUT_PLATFORMS:-linux/amd64,linux/arm64}"
+          {
+            echo "tag=$tag"
+            echo "version=$version"
+            echo "owner=$owner"
+            echo "image_prefix=ghcr.io/$owner"
+            echo "platforms=$platforms"
+          } >> "$GITHUB_OUTPUT"
+          echo "tag=$tag version=$version owner=$owner platforms=$platforms"
+
+      - name: Verify the tag exists in the repository
+        shell: bash
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if ! git ls-remote --exit-code --tags "https://github.com/${GITHUB_REPOSITORY}.git" "refs/tags/${TAG}" >/dev/null; then
+            echo "::error::Tag ${TAG} does not exist. Push the tag first or choose an existing tag."
+            exit 1
+          fi
+
+  images:
+    name: Build & push ${{ matrix.service }}
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: api
+            image: knowflow-ai-api
+            dockerfile: docker/api.Dockerfile
+          - service: web
+            image: knowflow-ai-web
+            dockerfile: docker/web.Dockerfile
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up QEMU (arm64 emulation)
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push ${{ matrix.service }} image
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          platforms: ${{ needs.prepare.outputs.platforms }}
+          push: true
+          tags: ${{ needs.prepare.outputs.image_prefix }}/${{ matrix.image }}:${{ needs.prepare.outputs.version }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ needs.prepare.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.title=KnowFlow AI ${{ matrix.service }}
+          provenance: false
+          sbom: false
+          cache-from: type=gha,scope=knowflow-${{ matrix.service }}
+          cache-to: type=gha,scope=knowflow-${{ matrix.service }},mode=max
+
+      - name: Record image reference and digest
+        shell: bash
+        env:
+          IMAGE_REF: ${{ needs.prepare.outputs.image_prefix }}/${{ matrix.image }}:${{ needs.prepare.outputs.version }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+          SERVICE: ${{ matrix.service }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$DIGEST" ]]; then
+            echo "::error::No image digest returned for $SERVICE"
+            exit 1
+          fi
+          mkdir -p image-info
+          echo "${IMAGE_REF}@${DIGEST}" > "image-info/image-info-${SERVICE}.txt"
+          cat "image-info/image-info-${SERVICE}.txt"
+
+      - name: Upload image reference artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: image-info-${{ matrix.service }}
+          path: image-info/image-info-${{ matrix.service }}.txt
+          retention-days: 7
+
+  bundle:
+    name: Compose bundle & Release assets
+    needs: [prepare, images]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Download image references
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          pattern: image-info-*
+          merge-multiple: true
+
+      - name: Assemble compose deployment bundle
+        shell: bash
+        env:
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          IMAGE_PREFIX: ${{ needs.prepare.outputs.image_prefix }}
+        run: |
+          set -euo pipefail
+          bundle_name="knowflow-ai-${VERSION}-docker"
+          bundle_dir="dist/${bundle_name}"
+          rm -rf dist
+          mkdir -p "${bundle_dir}/docker/postgres" "${bundle_dir}/scripts"
+          sed \
+            -e "s|__IMAGE_PREFIX__|${IMAGE_PREFIX}|g" \
+            -e "s|__VERSION__|${VERSION}|g" \
+            docker/release/docker-compose.yml.in > "${bundle_dir}/docker-compose.yml"
+          cp docker/postgres/init-extensions.sql "${bundle_dir}/docker/postgres/init-extensions.sql"
+          cp docker/release/README.md "${bundle_dir}/README.md"
+          cp .env.example "${bundle_dir}/.env.example"
+          cp LICENSE "${bundle_dir}/LICENSE"
+          cp scripts/setup-env.mjs scripts/setup-env.sh scripts/setup-env.ps1 "${bundle_dir}/scripts/"
+          chmod +x "${bundle_dir}/scripts/setup-env.sh"
+          {
+            echo "KnowFlow AI ${TAG} Docker images"
+            echo
+            echo "API  ${IMAGE_PREFIX}/knowflow-ai-api:${VERSION}"
+            echo "Web  ${IMAGE_PREFIX}/knowflow-ai-web:${VERSION}"
+            echo
+            echo "Immutable references:"
+            cat artifacts/image-info-api.txt
+            cat artifacts/image-info-web.txt
+          } > "${bundle_dir}/images.txt"
+          cp "${bundle_dir}/docker-compose.yml" "dist/knowflow-ai-${VERSION}-docker-compose.yml"
+          cp "${bundle_dir}/images.txt" "dist/knowflow-ai-${VERSION}-images.txt"
+          tar -czf "dist/knowflow-ai-${VERSION}-docker-bundle.tar.gz" -C dist "${bundle_name}"
+          (cd dist && zip -qr "knowflow-ai-${VERSION}-docker-bundle.zip" "${bundle_name}")
+          (cd dist && sha256sum \
+            "knowflow-ai-${VERSION}-docker-bundle.tar.gz" \
+            "knowflow-ai-${VERSION}-docker-bundle.zip" \
+            "knowflow-ai-${VERSION}-docker-compose.yml" \
+            "knowflow-ai-${VERSION}-images.txt" > SHA256SUMS.txt)
+          ls -lh dist
+          cat dist/SHA256SUMS.txt
+
+      - name: Validate the rendered compose bundle
+        shell: bash
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          bundle="dist/knowflow-ai-${VERSION}-docker"
+          test -f "${bundle}/docker-compose.yml"
+          test -f "${bundle}/docker/postgres/init-extensions.sql"
+          (cd "${bundle}" && bash scripts/setup-env.sh >/dev/null && docker compose config -q && rm -f .env)
+          echo "rendered bundle compose is valid"
+
+      - name: Publish assets to the GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "KnowFlow AI $TAG" --generate-notes
+          fi
+          gh release upload "$TAG" \
+            "dist/knowflow-ai-${VERSION}-docker-bundle.tar.gz" \
+            "dist/knowflow-ai-${VERSION}-docker-bundle.zip" \
+            "dist/knowflow-ai-${VERSION}-docker-compose.yml" \
+            "dist/knowflow-ai-${VERSION}-images.txt" \
+            "dist/SHA256SUMS.txt" \
+            --clobber
+
+      - name: Write workflow summary
+        shell: bash
+        env:
+          OWNER: ${{ needs.prepare.outputs.owner }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          IMAGE_PREFIX: ${{ needs.prepare.outputs.image_prefix }}
+          PLATFORMS: ${{ needs.prepare.outputs.platforms }}
+        run: |
+          set -euo pipefail
+          {
+            echo "## Docker release assets for ${TAG}"
+            echo
+            echo "- Release: https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
+            echo "- Images: \`${IMAGE_PREFIX}/knowflow-ai-api:${VERSION}\`, \`${IMAGE_PREFIX}/knowflow-ai-web:${VERSION}\`"
+            echo "- Platforms: \`${PLATFORMS}\`"
+            echo "- Bundle: \`knowflow-ai-${VERSION}-docker-bundle.zip\` / \`.tar.gz\` (attached to the Release)"
+            echo
+            echo "### One-time owner step: make both GHCR packages public"
+            echo
+            echo "GHCR packages start private even when the repository is public. For public downloads, open:"
+            echo
+            echo "- https://github.com/users/${OWNER}/packages/container/knowflow-ai-api/settings"
+            echo "- https://github.com/users/${OWNER}/packages/container/knowflow-ai-web/settings"
+            echo
+            echo "Then **Danger Zone → Change visibility → Public**. (For an organization-owned repository, use the organization's Packages page.)"
+            echo
+            echo "Users then download the bundle from the Release and follow its \`README.md\`: \`docker compose up -d\`."
+          } >> "$GITHUB_STEP_SUMMARY"
