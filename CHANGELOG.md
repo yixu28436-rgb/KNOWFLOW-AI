@@ -112,10 +112,9 @@ management with optional AI providers.
   vendored in the repository.
 - No external web search, browser clipper, mobile native apps, or real-time
   collaboration.
-- GitHub repository creation, push, public visibility and Release publication require
-  explicit owner authorization. In the initial build environment only the existing
-  plugin repository's deploy key was available, so the new repository was not created
-  or published as part of this changelog entry.
+- The source repository (`yixu28436-rgb/KNOWFLOW-AI`) has been created and the v0.1.0
+  source pushed by the owner's authorization; making the repository public and
+  publishing the GitHub Release still require explicit owner action.
 
 ### Upgrade notes
 
@@ -123,4 +122,4 @@ management with optional AI providers.
 - The separate repository `Personal-knowledge-hub` (a DeepSeek Harness Cordis plugin,
   MIT, SQLite) is not a predecessor installation and is not migrated by this release.
 
-[0.1.0]: https://github.com/yixu28436-rgb/KnowFlow-AI/releases/tag/v0.1.0
+[0.1.0]: https://github.com/yixu28436-rgb/KNOWFLOW-AI/releases/tag/v0.1.0
