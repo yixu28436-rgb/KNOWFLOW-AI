@@ -176,9 +176,14 @@ jobs:
     permissions:
       contents: write
     steps:
+      # Release tooling (compose template, setup scripts, release README) comes
+      # from the workflow commit. For tag pushes this equals the tag; for a
+      # manual dispatch on an older tag (whose tree predates these files) it
+      # still provides the current packaging tooling without moving the tag.
+      # The container images themselves are built from the tag by the images job.
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.prepare.outputs.tag }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -211,6 +216,13 @@ jobs:
           cp LICENSE "${bundle_dir}/LICENSE"
           cp scripts/setup-env.mjs scripts/setup-env.sh scripts/setup-env.ps1 "${bundle_dir}/scripts/"
           chmod +x "${bundle_dir}/scripts/setup-env.sh"
+          api_info="$(find artifacts -type f -name 'image-info-api.txt' -print -quit)"
+          web_info="$(find artifacts -type f -name 'image-info-web.txt' -print -quit)"
+          if [[ -z "$api_info" || -z "$web_info" ]]; then
+            echo "::error::Downloaded artifacts missing (api=${api_info:-none}, web=${web_info:-none})"
+            find artifacts -maxdepth 4 -type f -print || true
+            exit 1
+          fi
           {
             echo "KnowFlow AI ${TAG} Docker images"
             echo
@@ -218,13 +230,25 @@ jobs:
             echo "Web  ${IMAGE_PREFIX}/knowflow-ai-web:${VERSION}"
             echo
             echo "Immutable references:"
-            cat artifacts/image-info-api.txt
-            cat artifacts/image-info-web.txt
+            cat "$api_info"
+            cat "$web_info"
           } > "${bundle_dir}/images.txt"
           cp "${bundle_dir}/docker-compose.yml" "dist/knowflow-ai-${VERSION}-docker-compose.yml"
           cp "${bundle_dir}/images.txt" "dist/knowflow-ai-${VERSION}-images.txt"
           tar -czf "dist/knowflow-ai-${VERSION}-docker-bundle.tar.gz" -C dist "${bundle_name}"
-          (cd dist && zip -qr "knowflow-ai-${VERSION}-docker-bundle.zip" "${bundle_name}")
+          # Python's stdlib zip avoids depending on the runner's zip binary.
+          python3 - <<'PYZIP'
+          import os, zipfile
+          version = os.environ["VERSION"]
+          bundle_name = f"knowflow-ai-{version}-docker"
+          target = f"dist/knowflow-ai-{version}-docker-bundle.zip"
+          with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
+              for root, _dirs, files in os.walk(os.path.join("dist", bundle_name)):
+                  for filename in files:
+                      full = os.path.join(root, filename)
+                      archive.write(full, os.path.relpath(full, "dist"))
+          print(f"wrote {target}")
+          PYZIP
           (cd dist && sha256sum \
             "knowflow-ai-${VERSION}-docker-bundle.tar.gz" \
             "knowflow-ai-${VERSION}-docker-bundle.zip" \
