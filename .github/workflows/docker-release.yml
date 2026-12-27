@@ -107,7 +107,7 @@ jobs:
             image: knowflow-ai-web
             dockerfile: docker/web.Dockerfile
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.prepare.outputs.tag }}
           fetch-depth: 0
@@ -181,7 +181,7 @@ jobs:
       # manual dispatch on an older tag (whose tree predates these files) it
       # still provides the current packaging tooling without moving the tag.
       # The container images themselves are built from the tag by the images job.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
