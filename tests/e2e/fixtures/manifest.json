@@ -1,0 +1,116 @@
+{
+  "generatedBy": "scripts/e2e/make-fixtures.mjs",
+  "note": "All fixtures are synthetic and contain no real user data.",
+  "valid": [
+    {
+      "key": "markdown",
+      "file": "files/investment-notes.md",
+      "extension": "md",
+      "token": "KnowFlowE2EAlpha",
+      "title": "投资笔记：ETF 资产配置"
+    },
+    {
+      "key": "txt",
+      "file": "files/meeting-notes.txt",
+      "extension": "txt",
+      "token": "KnowFlowE2EBeta",
+      "title": "项目周会纪要"
+    },
+    {
+      "key": "pdf",
+      "file": "files/quarterly-report.pdf",
+      "extension": "pdf",
+      "token": "KnowFlowE2EPdf",
+      "title": "quarterly-report"
+    },
+    {
+      "key": "docx",
+      "file": "files/project-plan.docx",
+      "extension": "docx",
+      "token": "KnowFlowE2EDocx",
+      "title": "project-plan"
+    },
+    {
+      "key": "xlsx",
+      "file": "files/budget-2026.xlsx",
+      "extension": "xlsx",
+      "token": "KnowFlowE2EXlsx",
+      "title": "budget-2026"
+    },
+    {
+      "key": "pptx",
+      "file": "files/ai-trends.pptx",
+      "extension": "pptx",
+      "token": "KnowFlowE2EPptx",
+      "title": "ai-trends"
+    },
+    {
+      "key": "csv",
+      "file": "files/holdings.csv",
+      "extension": "csv",
+      "token": "KnowFlowE2ECsv",
+      "title": "holdings"
+    },
+    {
+      "key": "png",
+      "file": "files/whiteboard.png",
+      "extension": "png",
+      "token": "KnowFlowOcrWhiteboard",
+      "title": "whiteboard"
+    },
+    {
+      "key": "jpg",
+      "file": "files/receipt.jpg",
+      "extension": "jpg",
+      "token": "KnowFlowE2EReceipt",
+      "title": "receipt"
+    },
+    {
+      "key": "rag",
+      "file": "files/rag-knowledge.md",
+      "extension": "md",
+      "token": "KnowFlowE2ERag",
+      "title": "KnowFlow E2E 再平衡规则"
+    },
+    {
+      "key": "markdownExt",
+      "file": "files/reading-notes.markdown",
+      "extension": "markdown",
+      "token": "KnowFlowE2EMarkdown",
+      "title": "读书笔记"
+    },
+    {
+      "key": "xss",
+      "file": "files/xss-markdown.md",
+      "extension": "md",
+      "token": "KnowFlowE2EXss",
+      "title": "安全测试"
+    }
+  ],
+  "invalid": [
+    {
+      "key": "exe",
+      "file": "invalid/malware.exe",
+      "extension": "exe",
+      "reason": "unsupported"
+    },
+    {
+      "key": "fakePdf",
+      "file": "invalid/fake.pdf",
+      "extension": "pdf",
+      "reason": "magic"
+    },
+    {
+      "key": "fakePng",
+      "file": "invalid/fake.png",
+      "extension": "png",
+      "reason": "magic"
+    },
+    {
+      "key": "fakeDocx",
+      "file": "invalid/fake.docx",
+      "extension": "docx",
+      "reason": "magic"
+    }
+  ]
+}

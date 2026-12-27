@@ -1,0 +1,6 @@
+{
+  "name": "knowflow-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Playwright end-to-end tests for KnowFlow AI (not a pnpm workspace package; uses the root @playwright/test devDependency)"
+}

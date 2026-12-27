@@ -1,0 +1,6 @@
+# E2E runtime artifacts (screenshots that are meant to be referenced by the
+# README live in tests/e2e/artifacts/ and are committed; everything here is not).
+.tmp/
+playwright-report/
+test-results/
+.auth/
