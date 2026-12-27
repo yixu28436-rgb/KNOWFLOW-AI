@@ -195,12 +195,18 @@ importers:
       '@huggingface/transformers':
         specifier: ^4.3.2
         version: 4.3.2(@types/node@24.19.5)
+      '@knowflow/rag':
+        specifier: workspace:*
+        version: link:../rag
       zod:
         specifier: ^4.6.7
         version: 4.6.7
 
   packages/database:
     dependencies:
+      '@knowflow/shared':
+        specifier: workspace:*
+        version: link:../shared
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@types/pg@8.23.1)(pg@8.23.1)

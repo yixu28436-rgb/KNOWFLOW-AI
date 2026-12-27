@@ -1,0 +1,16 @@
+{
+  "name": "@knowflow/ai-core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
+    "@knowflow/rag": "workspace:*",
+    "zod": "^4.6.7"
+  }
+}
