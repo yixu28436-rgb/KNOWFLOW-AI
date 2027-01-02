@@ -292,6 +292,7 @@ pnpm --filter @knowflow/api test:integration
 - DOCX/PPTX 提供结构化文本预览而非像素级版式还原；扫描/加密/损坏文件会如实报告状态。
 - 跨平台：以响应式 PWA + 浏览器为目标；真实 Windows/macOS/iPad/Android 平板设备验收需由使用者/CI 参与（见测试报告）。
 - 本仓库的 Docker 构建/运行已由 GitHub Actions CI 在 Linux/amd64 上验证，v0.1.0 已发布 GHCR 多架构镜像与 Compose 发布包；Windows/macOS Docker Desktop 与 arm64 实际运行、对外部 AI 供应商的真实网络调用仍需在相应环境验证；未验证项在测试报告中明确列出。
+- **HarmonyOS 客户端（开发中，未编译/未上架）**：`apps/harmonyos/` 提供 ArkTS/ArkUI + ArkWeb 薄客户端源码、上架清单与隐私政策；当前环境无法运行 DevEco/HarmonyOS SDK，尚未产出 HAP、未真机验收、未提交 AppGallery，详见 [apps/harmonyos/README.md](apps/harmonyos/README.md)。
 - 旧仓库 `Personal-knowledge-hub`（DeepSeek Harness 插件）与本项目独立，不包含在本仓库中。
 
 ---
@@ -312,6 +313,9 @@ pnpm --filter @knowflow/api test:integration
 - [第三方依赖许可证审计](docs/licenses.md)
 - [发布与 GitHub 开源流程](docs/releasing.md)
 - [更新日志](CHANGELOG.md)
+- [HarmonyOS 客户端（开发中，未编译/未上架）](apps/harmonyos/README.md)
+- [鸿蒙客户端 AppGallery 上架清单](apps/harmonyos/docs/appgallery-submission.md)
+- [鸿蒙客户端隐私政策](docs/privacy/privacy-policy.zh-CN.md)
 
 ---
 

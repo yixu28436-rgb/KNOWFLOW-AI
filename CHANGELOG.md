@@ -3,6 +3,18 @@
 All notable changes to KnowFlow AI are documented here. The project is licensed under
 AGPL-3.0-only. This changelog follows a human-readable, Keep-a-Changelog-inspired format.
 
+## [Unreleased]
+
+### Added
+
+- **HarmonyOS NEXT client (unreleased, source only)**: `apps/harmonyos/` adds an
+  ArkTS/ArkUI + ArkWeb thin client for AppGallery with native privacy consent, server
+  address validation and `/api/health` diagnostics, native file upload/download bridges,
+  native back/refresh/settings controls, resource-driven light/dark colors, layered app
+  icon and a written privacy policy plus AppGallery submission checklist. **Not yet
+  compiled with DevEco/HarmonyOS SDK, not run on a HarmonyOS device, not signed and not
+  submitted to AppGallery**; see `apps/harmonyos/README.md` for status.
+
 ## [0.1.0] — 2026-12-27
 
 Initial open-source release. Self-hosted, single-owner, local-first personal knowledge

@@ -1,0 +1,20 @@
+{
+  "color": [
+    { "name": "start_window_background", "value": "#F4F7F6" },
+    { "name": "page_bg", "value": "#F4F7F6" },
+    { "name": "card_bg", "value": "#FFFFFF" },
+    { "name": "card_bg_alt", "value": "#E7F1ED" },
+    { "name": "input_bg", "value": "#FFFFFF" },
+    { "name": "text_primary", "value": "#12251F" },
+    { "name": "text_secondary", "value": "#52665F" },
+    { "name": "brand", "value": "#0D7A66" },
+    { "name": "brand_strong", "value": "#075F50" },
+    { "name": "on_brand", "value": "#FFFFFF" },
+    { "name": "border", "value": "#D7E4DF" },
+    { "name": "success", "value": "#0B7A5E" },
+    { "name": "warning", "value": "#945700" },
+    { "name": "danger", "value": "#B3261E" },
+    { "name": "link", "value": "#0B5F7A" },
+    { "name": "chip_bg", "value": "#DDF0E9" }
+  ]
+}

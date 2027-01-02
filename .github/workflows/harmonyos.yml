@@ -1,0 +1,36 @@
+name: HarmonyOS static checks
+
+# This workflow intentionally does not claim to compile or sign a HAP/APP.
+# Real HarmonyOS builds require the official HarmonyOS SDK/DevEco Studio
+# (Command Line Tools require a Huawei developer account) and the owner's
+# signing material. It validates the parts that can be checked without the
+# proprietary toolchain so a later DevEco build starts from checked sources.
+on:
+  push:
+    paths:
+      - 'apps/harmonyos/**'
+      - 'docs/privacy/**'
+      - '.github/workflows/harmonyos.yml'
+  pull_request:
+    paths:
+      - 'apps/harmonyos/**'
+      - 'docs/privacy/**'
+      - '.github/workflows/harmonyos.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  static:
+    name: Server URL logic & project static checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Server address normalization tests
+        run: node apps/harmonyos/tools/server-url-test.mjs
+      - name: HarmonyOS project static validation
+        run: node apps/harmonyos/tools/validate-project.mjs

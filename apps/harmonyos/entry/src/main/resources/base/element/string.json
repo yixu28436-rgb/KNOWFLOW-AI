@@ -1,0 +1,16 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "KnowFlow AI 个人知识中枢鸿蒙客户端"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "连接你自托管的 KnowFlow AI 服务"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "KnowFlow AI"
+    }
+  ]
+}

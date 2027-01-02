@@ -1,0 +1,22 @@
+# DevEco Studio / HarmonyOS build artifacts
+.idea/
+.hvigor/
+oh_modules/
+node_modules/
+build/
+**/build/
+local.properties
+*.iml
+*.log
+*.hap
+*.app
+*.hsp
+*.har
+# Never commit signing material or release secrets
+*.p12
+*.cer
+*.p7b
+*.csr
+*.jks
+.env
+.env.*
